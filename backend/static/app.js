@@ -77,8 +77,12 @@ const map = (() => {
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(m);
     const icon = L.divIcon({ className: "", html: '<div class="dot-marker"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
     let marker = null, trail = null, circle = null;
+    // The map is created while the dashboard is still hidden (size 0), so
+    // Leaflet must re-measure once the container becomes visible or resizes.
+    if (window.ResizeObserver) new ResizeObserver(() => m.invalidateSize()).observe(el);
     return {
       draw(locs) {
+        m.invalidateSize();
         [marker, trail, circle].forEach((x) => x && x.remove());
         if (!locs.length) return;
         const pts = locs.map((l) => [l.lat, l.lon]);
