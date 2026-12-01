@@ -24,6 +24,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
@@ -101,6 +102,9 @@ class TrackingService : Service() {
         worker.post(poll)
         watchSim()
         watchNetwork()
+        if (intent?.action == ACTION_SMS_LOCATE) {
+            intent.getStringExtra(EXTRA_REPLY_TO)?.let { replyLocationBySms(it) }
+        }
         return START_STICKY
     }
 
@@ -133,6 +137,27 @@ class TrackingService : Service() {
     private fun requestFreshLocation() {
         fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
             .addOnSuccessListener { loc -> loc?.let { upload(it) } }
+    }
+
+    /** Fresh high-accuracy fix (up to 30 s), texted back to whoever sent the SMS command. */
+    @Suppress("MissingPermission")
+    private fun replyLocationBySms(to: String) {
+        val req = CurrentLocationRequest.Builder()
+            .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+            .setDurationMillis(30_000)
+            .setMaxUpdateAgeMillis(60_000)
+            .build()
+        val reply = { loc: Location? ->
+            Api.io.execute {
+                val fix = loc ?: SmsFallback.lastLocation(this)
+                SmsFallback.send(this, to, "Find My Phone: " + SmsFallback.locationText(fix, batteryPercent()))
+            }
+            loc?.let { upload(it) }
+            Unit
+        }
+        fused.getCurrentLocation(req, CancellationTokenSource().token)
+            .addOnSuccessListener { reply(it) }
+            .addOnFailureListener { reply(null) }
     }
 
     private fun upload(loc: Location) {
@@ -248,6 +273,8 @@ class TrackingService : Service() {
         private const val LOCATION_INTERVAL_MS = 5 * 60_000L
         const val SERVICE_CHANNEL = "tracking"
         const val ALERT_CHANNEL = "alerts"
+        const val ACTION_SMS_LOCATE = "com.findmyphone.app.SMS_LOCATE"
+        const val EXTRA_REPLY_TO = "reply_to"
 
         fun start(ctx: Context) {
             ContextCompat.startForegroundService(ctx, Intent(ctx, TrackingService::class.java))

@@ -121,6 +121,39 @@
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Allow high background power use" />
 
+            <TextView style="@style/TextAppearance.Material3.TitleMedium"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="4. SMS backup (optional)" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="For places with signal too weak for internet. From any phone, text this phone: FMP your-code LOCATE (or RING / STOP). It replies with its location."
+                android:textSize="14sp" />
+
+            <EditText
+                android:id="@+id/smsCode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Secret SMS code (at least 6 characters)"
+                android:inputType="textPassword"
+                android:minHeight="48dp" />
+
+            <EditText
+                android:id="@+id/smsNumber"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Emergency number for SMS alerts (optional)"
+                android:inputType="phone"
+                android:minHeight="48dp" />
+
+            <Button android:id="@+id/smsBtn"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Save SMS backup" />
+
             <Button
                 android:id="@+id/startBtn"
                 android:layout_width="match_parent"

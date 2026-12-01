@@ -27,6 +27,8 @@ There is no push service. The phone polls the server, so it works with any host 
 | Lock | Locks the screen and shows your "this phone is lost" message on the lock screen |
 | Locate now | Asks for a fresh high-accuracy fix right away |
 | Erase | Factory resets the phone (needs your password on the dashboard) |
+| SMS backup | For weak signal: text `FMP <code> LOCATE` (or `RING` / `STOP`) to the phone and it replies with its location. Wrong codes block the sender for an hour. Important alerts raised while offline are also texted to an emergency number |
+| Offline queue | Alerts and locations recorded with no internet are stored encrypted and sent once the phone is back online |
 | SIM change alert | Alerts you if the SIM is removed or swapped |
 | Wrong PIN alert | Alerts you after 2 or more wrong unlock attempts |
 | Tamper alerts | Alerts if protection is turned off, the phone restarts, or the battery drops below 15% |

@@ -23,6 +23,7 @@ class MainActivity : AppCompatActivity() {
 
     private val askLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
     private val askSingle = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
+    private val askSms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { saveSms() }
     private val askAdmin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +65,10 @@ class MainActivity : AppCompatActivity() {
             askAdmin.launch(intent)
         }
 
+        findViewById<Button>(R.id.smsBtn).setOnClickListener {
+            askSms.launch(arrayOf(Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS))
+        }
+
         findViewById<Button>(R.id.batteryBtn).setOnClickListener { OemSettings.requestIgnoreBatteryOptimizations(this) }
         findViewById<Button>(R.id.autostartBtn).setOnClickListener { OemSettings.openAutostart(this) }
         findViewById<Button>(R.id.bgPowerBtn).setOnClickListener { OemSettings.openBackgroundPower(this) }
@@ -93,6 +98,28 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refresh()
+    }
+
+    private fun saveSms() {
+        if (!SmsFallback.canSend(this) || !SmsFallback.canReceive(this)) {
+            toastStatus("SMS permission was not allowed. If Android blocks it, open App info > ⋮ > Allow restricted settings, then try again.")
+            return
+        }
+        val codeBox = findViewById<EditText>(R.id.smsCode)
+        val code = codeBox.text.toString().trim()
+        val number = findViewById<EditText>(R.id.smsNumber).text.toString().trim()
+        if (code.isNotEmpty() && (code.length < 6 || code.contains(' '))) {
+            toastStatus("SMS code must be at least 6 characters with no spaces.")
+            return
+        }
+        if (code.isEmpty() && prefs.smsCodeHash == null) {
+            toastStatus("Choose a secret SMS code first.")
+            return
+        }
+        if (code.isNotEmpty()) prefs.smsCodeHash = SmsFallback.hashSecret(code)
+        prefs.smsNumber = number.ifEmpty { null }
+        codeBox.text.clear()
         refresh()
     }
 
@@ -127,6 +154,7 @@ class MainActivity : AppCompatActivity() {
         val paired = prefs.isPaired
         findViewById<View>(R.id.pairSection).visibility = if (paired) View.GONE else View.VISIBLE
         findViewById<View>(R.id.setupSection).visibility = if (paired) View.VISIBLE else View.GONE
+        if (paired && prefs.smsNumber != null) findViewById<EditText>(R.id.smsNumber).setText(prefs.smsNumber)
         if (!paired) {
             status.text = "Not paired yet. Open your dashboard, press Add device, and type the code here."
             return
@@ -138,6 +166,7 @@ class MainActivity : AppCompatActivity() {
             "SIM change detection" to granted(Manifest.permission.READ_PHONE_STATE),
             "Remote lock and erase" to dpm.isAdminActive(adminComponent()),
             "Battery optimisation off" to OemSettings.isIgnoringBatteryOptimizations(this),
+            "SMS backup" to (prefs.smsCodeHash != null && SmsFallback.canReceive(this) && SmsFallback.canSend(this)),
         )
         status.text = buildString {
             append("Paired with ${prefs.serverUrl}\n\n")

@@ -136,7 +136,8 @@ const ago = (iso) => {
   return Math.round(s / 86400) + " d ago";
 };
 const LABEL = { ring: "Ring", stop_ring: "Stop ring", locate_now: "Locate now", lock: "Lock", wipe: "Erase",
-  sim_changed: "SIM changed", unlock_failed: "Wrong unlock attempts", device_admin_disabled: "Protection turned off", boot: "Phone restarted", low_battery: "Low battery" };
+  sim_changed: "SIM changed", unlock_failed: "Wrong unlock attempts", device_admin_disabled: "Protection turned off", boot: "Phone restarted", low_battery: "Low battery",
+  sms_command: "SMS command", sms_code_failed: "Wrong SMS code" };
 
 function renderList(el, items, fmt, emptyText) {
   el.innerHTML = items.length ? items.map(fmt).join("") : `<li class="empty">${esc(emptyText)}</li>`;

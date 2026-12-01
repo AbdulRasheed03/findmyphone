@@ -37,6 +37,24 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("low_batt", false)
         set(v) = sp.edit().putBoolean("low_batt", v).apply()
 
+    /** Emergency number for automatic SMS alerts when offline. */
+    var smsNumber: String?
+        get() = sp.getString("sms_number", null)
+        set(v) = sp.edit().putString("sms_number", v).apply()
+
+    /** SHA-256 of the SMS command code; the code itself is never stored. */
+    var smsCodeHash: String?
+        get() = sp.getString("sms_code_hash", null)
+        set(v) = sp.edit().putString("sms_code_hash", v).apply()
+
+    var smsFailures: String?
+        get() = sp.getString("sms_fails", null)
+        set(v) = sp.edit().putString("sms_fails", v).apply()
+
+    var smsAutoSent: String?
+        get() = sp.getString("sms_auto_sent", null)
+        set(v) = sp.edit().putString("sms_auto_sent", v).apply()
+
     val isPaired: Boolean
         get() = !serverUrl.isNullOrBlank() && !deviceId.isNullOrBlank() && deviceKey != null
 

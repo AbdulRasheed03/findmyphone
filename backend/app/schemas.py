@@ -132,7 +132,10 @@ class AckIn(BaseModel):
     result: str | None = Field(default=None, max_length=500)
 
 
-AlertType = Literal["sim_changed", "unlock_failed", "device_admin_disabled", "boot", "low_battery"]
+AlertType = Literal[
+    "sim_changed", "unlock_failed", "device_admin_disabled", "boot", "low_battery",
+    "sms_command", "sms_code_failed",
+]
 
 
 class AlertIn(BaseModel):

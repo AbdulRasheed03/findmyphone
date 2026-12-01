@@ -31,6 +31,8 @@ object Outbox {
         } catch (e: Exception) {
             Log.w(TAG, "alert $type queued: ${e.message}")
             add(ctx, JSONObject().put("k", "alert").put("type", type).put("detail", detail ?: JSONObject.NULL).put("t", now))
+            // No internet: also text the owner's emergency number for the important ones.
+            runCatching { SmsFallback.autoAlert(ctx, type, detail) }
         }
     }
 
