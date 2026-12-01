@@ -23,7 +23,7 @@ There is no push service. The phone polls the server, so it works with any host 
 | Feature | What it does |
 |---|---|
 | Live location | Last position, accuracy circle and recent trail on a map |
-| Ring | Plays the alarm at full volume for 60 s, even on silent |
+| Ring | Loud siren with vibration for up to 5 min, even on silent. Volume keys cannot turn it down. The owner can stop it from the phone after confirming their PIN or fingerprint |
 | Lock | Locks the screen and shows your "this phone is lost" message on the lock screen |
 | Locate now | Asks for a fresh high-accuracy fix right away |
 | Erase | Factory resets the phone (needs your password on the dashboard) |
