@@ -1,0 +1,21 @@
+# Render Blueprint: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: findmyphone
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATABASE_URL
+        sync: false          # paste the Supabase connection string
+      - key: JWT_SECRET
+        generateValue: true
+      - key: LOCATION_KEY
+        generateValue: true  # 256-bit random value, used as the AES key
+      - key: ALLOW_REGISTRATION
+        value: "true"        # set to false after you create your account

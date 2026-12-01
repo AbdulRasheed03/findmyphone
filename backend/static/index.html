@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find My Phone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<section id="login" class="login" hidden>
+  <form id="loginForm" class="panel login-card">
+    <h1>Find My Phone</h1>
+    <p class="muted">Sign in to see where your phone is.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" minlength="10" required>
+    <p id="loginError" class="error" role="alert"></p>
+    <div class="row">
+      <button type="submit" class="btn primary" id="loginBtn">Sign in</button>
+      <button type="button" class="btn ghost" id="registerBtn">Create account</button>
+    </div>
+  </form>
+</section>
+
+<section id="app" hidden>
+  <header class="top">
+    <h1>Find My Phone</h1>
+    <div class="top-right">
+      <label class="sr" for="deviceSelect">Device</label>
+      <select id="deviceSelect"></select>
+      <button class="btn ghost" id="addDeviceBtn">Add device</button>
+      <button class="btn ghost" id="logoutBtn">Sign out</button>
+    </div>
+  </header>
+  <p id="demoNote" class="demo-note" hidden>Demo mode with sample data. Buttons show what would happen; no real phone is connected.</p>
+
+  <main class="grid">
+    <div class="map-wrap">
+      <div id="map" class="fig" aria-label="Phone location map"></div>
+      <div class="readout">
+        <div><span class="lbl">Last seen</span><strong id="lastSeen">-</strong></div>
+        <div><span class="lbl">Battery</span><strong id="battery">-</strong></div>
+        <div><span class="lbl">Accuracy</span><strong id="accuracy">-</strong></div>
+        <div><span class="lbl">Coordinates</span><strong id="coords">-</strong></div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="panel">
+        <h2>Actions</h2>
+        <div class="actions">
+          <button class="btn primary" data-cmd="ring">Ring</button>
+          <button class="btn" data-cmd="stop_ring">Stop ring</button>
+          <button class="btn" data-cmd="locate_now">Locate now</button>
+          <button class="btn" data-cmd="lock">Lock</button>
+          <button class="btn danger" id="wipeBtn">Erase phone</button>
+        </div>
+        <p id="actionStatus" class="muted small" role="status"></p>
+      </div>
+
+      <div class="panel">
+        <h2>Alerts</h2>
+        <ul id="alerts" class="list"></ul>
+      </div>
+
+      <div class="panel">
+        <h2>Command history</h2>
+        <ul id="commands" class="list"></ul>
+      </div>
+    </aside>
+  </main>
+</section>
+
+<dialog id="pairDialog">
+  <form id="pairForm" class="panel">
+    <h2>Add a device</h2>
+    <div id="pairStep1">
+      <label for="pairName">Device name</label>
+      <input id="pairName" maxlength="100" value="My iQOO 15" required>
+      <div class="row">
+        <button type="submit" class="btn primary">Get pairing code</button>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+      </div>
+    </div>
+    <div id="pairStep2" hidden>
+      <p>Enter this code in the app on your phone. It works once and expires in 10 minutes.</p>
+      <p id="pairCode" class="code"></p>
+      <div class="row"><button type="button" class="btn" data-close>Done</button></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="wipeDialog">
+  <form id="wipeForm" class="panel">
+    <h2>Erase this phone?</h2>
+    <p>This deletes everything on the phone and cannot be undone. Type your account password to confirm.</p>
+    <label for="wipePassword">Password</label>
+    <input id="wipePassword" type="password" autocomplete="current-password" required>
+    <p id="wipeError" class="error" role="alert"></p>
+    <div class="row">
+      <button type="submit" class="btn danger">Erase</button>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

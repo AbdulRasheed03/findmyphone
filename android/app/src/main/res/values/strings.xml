@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Find My Phone</string>
+    <string name="admin_description">Lets you lock or erase this phone remotely and alerts you about wrong unlock attempts.</string>
+    <string name="admin_disable_warning">Turning this off removes remote lock and erase protection.</string>
+</resources>
