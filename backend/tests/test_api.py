@@ -232,3 +232,17 @@ def test_removed_member_loses_access(client, family):
     assert client.get("/api/devices", headers=cousin).status_code == 401
     r = client.post("/api/auth/login", json={"email": "cousin@family.com", "password": PASSWORD})
     assert r.status_code == 403
+
+
+def test_queued_alert_keeps_its_original_time(client):
+    _, headers = register(client)
+    dev_id, dev_headers, _ = pair_device(client, headers)
+    r = client.post("/api/device/alerts", headers=dev_headers,
+                    json={"type": "sim_changed", "detail": "SIM card was removed", "occurred_at": "2026-01-01T10:00:00Z"})
+    assert r.status_code == 201
+    # A timestamp from the future is clamped to now.
+    client.post("/api/device/alerts", headers=dev_headers, json={"type": "boot", "occurred_at": "2099-01-01T00:00:00Z"})
+    alerts = client.get(f"/api/devices/{dev_id}/alerts", headers=headers).json()
+    by_type = {a["type"]: a["created_at"] for a in alerts}
+    assert by_type["sim_changed"].startswith("2026-01-01T10:00:00")
+    assert not by_type["boot"].startswith("2099")

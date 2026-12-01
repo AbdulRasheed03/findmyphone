@@ -56,8 +56,9 @@ class Api(private val prefs: Prefs) {
         exec(authed("/api/device/commands/$id/ack").post(o.toString().toRequestBody(json)).build())
     }
 
-    fun alert(type: String, detail: String?) {
+    fun alert(type: String, detail: String?, occurredAtIso: String? = null) {
         val o = JSONObject().put("type", type)
+        occurredAtIso?.let { o.put("occurred_at", it) }
         detail?.let { o.put("detail", it.take(500)) }
         exec(authed("/api/device/alerts").post(o.toString().toRequestBody(json)).build())
     }

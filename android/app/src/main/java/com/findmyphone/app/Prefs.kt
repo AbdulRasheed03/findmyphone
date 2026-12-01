@@ -42,6 +42,10 @@ class Prefs(context: Context) {
 
     fun clear() = sp.edit().clear().apply()
 
+    /** Encrypts with the Keystore-held key (used by [Outbox]). */
+    fun encryptString(plain: String): String = encrypt(plain)
+    fun decryptString(stored: String): String? = decrypt(stored)
+
     // ---------- Keystore helpers ----------
 
     private fun key(): SecretKey {

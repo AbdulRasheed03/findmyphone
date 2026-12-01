@@ -136,5 +136,7 @@ AlertType = Literal["sim_changed", "unlock_failed", "device_admin_disabled", "bo
 
 
 class AlertIn(BaseModel):
+    # When it happened on the phone; set for alerts that were queued while offline.
+    occurred_at: datetime | None = None
     type: AlertType
     detail: str | None = Field(default=None, max_length=500)

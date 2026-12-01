@@ -110,7 +110,11 @@ def ack_command(command_id: int, body: AckIn, device: Device = Depends(current_d
 
 @router.post("/alerts", status_code=201)
 def raise_alert(body: AlertIn, device: Device = Depends(current_device), db: Session = Depends(get_db)):
-    db.add(Alert(device_id=device.id, type=body.type, detail=body.detail))
-    device.last_seen = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    when = _as_utc(body.occurred_at) if body.occurred_at else now
+    if when > now + timedelta(minutes=5):  # clock tampering
+        when = now
+    db.add(Alert(device_id=device.id, type=body.type, detail=body.detail, created_at=when))
+    device.last_seen = now
     db.commit()
     return {"ok": True}

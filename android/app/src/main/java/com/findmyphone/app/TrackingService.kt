@@ -11,6 +11,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.Location
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -45,6 +48,15 @@ class TrackingService : Service() {
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private var simListener: SubscriptionManager.OnSubscriptionsChangedListener? = null
 
+    /** Sends the offline queue as soon as any internet connection comes back. */
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = flushOutbox()
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) flushOutbox()
+        }
+    }
+    private var networkWatched = false
+
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             result.lastLocation?.let { upload(it) }
@@ -56,6 +68,7 @@ class TrackingService : Service() {
             Api.io.execute {
                 try {
                     handle(api.pollCommands())
+                    Outbox.flush(this@TrackingService) { handle(it) }
                 } catch (e: Exception) {
                     Log.w(TAG, "poll failed: ${e.message}")
                 }
@@ -87,6 +100,7 @@ class TrackingService : Service() {
         worker.removeCallbacks(poll)
         worker.post(poll)
         watchSim()
+        watchNetwork()
         return START_STICKY
     }
 
@@ -94,6 +108,7 @@ class TrackingService : Service() {
         fused.removeLocationUpdates(locationCallback)
         worker.removeCallbacksAndMessages(null)
         simListener?.let { getSystemService(SubscriptionManager::class.java).removeOnSubscriptionsChangedListener(it) }
+        if (networkWatched) runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback) }
         workerThread.quitSafely()
         super.onDestroy()
     }
@@ -122,19 +137,18 @@ class TrackingService : Service() {
 
     private fun upload(loc: Location) {
         val battery = batteryPercent()
+        val accuracy = if (loc.hasAccuracy()) loc.accuracy else null
+        val at = Instant.ofEpochMilli(loc.time).toString()
         Api.io.execute {
             try {
-                val pending = api.sendLocation(
-                    loc.latitude, loc.longitude,
-                    if (loc.hasAccuracy()) loc.accuracy else null,
-                    battery,
-                    Instant.ofEpochMilli(loc.time).toString()
-                )
-                handle(pending)
-                checkBattery(battery)
+                // Send anything queued while offline first, so the trail stays in order.
+                Outbox.flush(this) { handle(it) }
+                handle(api.sendLocation(loc.latitude, loc.longitude, accuracy, battery, at))
             } catch (e: Exception) {
-                Log.w(TAG, "upload failed: ${e.message}")
+                Log.w(TAG, "upload failed, queued: ${e.message}")
+                Outbox.addLocation(this, loc.latitude, loc.longitude, accuracy, at)
             }
+            checkBattery(battery)
         }
     }
 
@@ -145,7 +159,7 @@ class TrackingService : Service() {
     private fun checkBattery(level: Int?) {
         if (level == null) return
         if (level <= 15 && !prefs.lowBatteryAlerted) {
-            api.alert("low_battery", "Battery at $level%. Last location before the phone dies.")
+            Outbox.alert(this, "low_battery", "Battery at $level%. Last location before the phone dies.")
             prefs.lowBatteryAlerted = true
         } else if (level > 25) {
             prefs.lowBatteryAlerted = false
@@ -162,6 +176,20 @@ class TrackingService : Service() {
             } catch (e: Exception) {
                 Log.w(TAG, "ack failed: ${e.message}")
             }
+        }
+    }
+
+    // ---------- offline queue ----------
+
+    private fun flushOutbox() {
+        Api.io.execute { runCatching { Outbox.flush(this) { handle(it) } } }
+    }
+
+    private fun watchNetwork() {
+        if (networkWatched) return
+        runCatching {
+            getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
+            networkWatched = true
         }
     }
 
@@ -191,7 +219,8 @@ class TrackingService : Service() {
         prefs.simFingerprint = fp
         if (old != null && old != fp) {
             val detail = if (fp.isEmpty()) "SIM card was removed" else "SIM card changed (now: $fp)"
-            Api.io.execute { runCatching { api.alert("sim_changed", detail) } }
+            // Queued if the phone is offline (likely when the SIM was just pulled) and sent once back online.
+            Api.io.execute { runCatching { Outbox.alert(this, "sim_changed", detail) } }
             requestFreshLocation()
         }
     }

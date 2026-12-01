@@ -18,7 +18,7 @@ class AdminReceiver : DeviceAdminReceiver() {
         if (attempts >= 2) {
             val pending = goAsync()
             Api.io.execute {
-                runCatching { Api(prefs).alert("unlock_failed", "$attempts wrong unlock attempts in a row") }
+                runCatching { Outbox.alert(context, "unlock_failed", "$attempts wrong unlock attempts in a row") }
                 pending.finish()
             }
         }
@@ -32,7 +32,7 @@ class AdminReceiver : DeviceAdminReceiver() {
         if (!prefs.isPaired) return
         val pending = goAsync()
         Api.io.execute {
-            runCatching { Api(prefs).alert("device_admin_disabled", "Remote lock and erase were turned off on the phone") }
+            runCatching { Outbox.alert(context, "device_admin_disabled", "Remote lock and erase were turned off on the phone") }
             pending.finish()
         }
     }

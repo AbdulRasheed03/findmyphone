@@ -17,7 +17,7 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             val pending = goAsync()
             Api.io.execute {
-                runCatching { Api(prefs).alert("boot", "Phone was restarted") }
+                runCatching { Outbox.alert(context, "boot", "Phone was restarted") }
                 pending.finish()
             }
         }
