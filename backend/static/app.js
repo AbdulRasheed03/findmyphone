@@ -74,7 +74,7 @@ const map = (() => {
   const el = $("map");
   if (!DEMO && window.L) {
     const m = L.map(el, { zoomControl: true }).setView([3.139, 101.6869], 13);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(m);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(m);
     const icon = L.divIcon({ className: "", html: '<div class="dot-marker"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
     let marker = null, trail = null, circle = null;
     return {

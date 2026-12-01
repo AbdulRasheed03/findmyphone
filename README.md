@@ -41,7 +41,7 @@ There is no push service. The phone polls the server, so it works with any host 
 - **Access control**: every dashboard query is scoped to the owner. Another user's device id returns 404, not 403, so ids do not leak.
 - **Destructive commands** (erase) need the account password again.
 - **Transport**: the app only allows HTTPS (cleartext blocked in `network_security_config.xml`).
-- **Headers**: CSP, X-Frame-Options DENY, nosniff, no referrer.
+- **Headers**: CSP, X-Frame-Options DENY, nosniff, referrer limited to origin (OpenStreetMap tiles need it).
 - **Audit log** of logins, failed logins, pairings and every command sent.
 
 Tests in `backend/tests/test_api.py` cover the auth, isolation, encryption, rate limit and command flow (14 tests).
