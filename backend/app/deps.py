@@ -3,7 +3,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from .db import get_db
-from .models import AuditLog, Device, User
+from .config import settings
+from .models import AuditLog, Device, FamilyMember, User
 from .security import decode_access_token, verify_device_key
 
 bearer = HTTPBearer(auto_error=False)
@@ -17,6 +18,20 @@ def audit(db: Session, action: str, user_id: int | None = None, detail: str | No
     db.add(AuditLog(user_id=user_id, action=action, detail=detail, ip=ip))
 
 
+def is_master(user: User) -> bool:
+    return settings.family_mode and user.email == settings.master_email
+
+
+def email_allowed(db: Session, email: str) -> bool:
+    """Outside family mode everyone is allowed. In family mode: the admin plus invited emails."""
+    if not settings.family_mode:
+        return True
+    email = email.strip().lower()
+    if email == settings.master_email:
+        return True
+    return db.query(FamilyMember).filter(FamilyMember.email == email).first() is not None
+
+
 def current_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(get_db),
@@ -28,8 +43,15 @@ def current_user(
     if user_id is None:
         raise unauthorized
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or not email_allowed(db, user.email):
+        # Removed family members lose access immediately, even with a valid token.
         raise unauthorized
+    return user
+
+
+def master_user(user: User = Depends(current_user)) -> User:
+    if not is_master(user):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     return user
 
 
@@ -48,11 +70,10 @@ def current_device(
 
 
 def owned_device(device_id: str, user: User, db: Session) -> Device:
-    device = (
-        db.query(Device)
-        .filter(Device.public_id == device_id, Device.owner_id == user.id)
-        .first()
-    )
+    q = db.query(Device).filter(Device.public_id == device_id)
+    if not is_master(user):
+        q = q.filter(Device.owner_id == user.id)
+    device = q.first()
     if device is None:
         # Same response for "not found" and "not yours" to avoid leaking ids.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Device not found")

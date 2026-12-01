@@ -31,6 +31,16 @@ There is no push service. The phone polls the server, so it works with any host 
 | Wrong PIN alert | Alerts you after 2 or more wrong unlock attempts |
 | Tamper alerts | Alerts if protection is turned off, the phone restarts, or the battery drops below 15% |
 
+## Family mode
+
+Set `MASTER_EMAIL` on the server to your own email. Then:
+
+- Sign-up is invite-only. Only you and the emails you add under **Family** on the dashboard can create an account.
+- You see and control every family phone (shown as "Phone name · owner email" in the device list). Family members only see their own phones.
+- Removing an email from Family blocks that person immediately, even if they are signed in.
+
+Only add phones whose owners know about it and agree.
+
 ## Security design
 
 - **Passwords** hashed with Argon2id. Login has a per-IP rate limit and equal timing for unknown emails.

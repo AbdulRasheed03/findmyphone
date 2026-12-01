@@ -18,5 +18,7 @@ services:
         generateValue: true
       - key: LOCATION_KEY
         generateValue: true  # 256-bit random value, used as the AES key
+      - key: MASTER_EMAIL
+        sync: false          # your email: turns on invite-only family mode
       - key: ALLOW_REGISTRATION
         value: "true"        # set to false after you create your account

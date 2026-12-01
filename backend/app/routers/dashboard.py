@@ -5,13 +5,15 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..deps import audit, client_ip, current_user, owned_device
-from ..models import Alert, Command, Device, Location, PairingCode, User
+from ..deps import audit, client_ip, current_user, is_master, master_user, owned_device
+from ..models import Alert, Command, Device, FamilyMember, Location, PairingCode, User
 from ..schemas import (
     AlertOut,
     CommandIn,
     CommandOut,
     DeviceOut,
+    FamilyIn,
+    FamilyOut,
     LocationOut,
     PairingCodeIn,
     PairingCodeOut,
@@ -23,8 +25,9 @@ router = APIRouter(prefix="/api", tags=["dashboard"])
 DESTRUCTIVE = {"wipe"}
 
 
-def _device_out(d: Device) -> DeviceOut:
+def _device_out(d: Device, show_owner: bool = False) -> DeviceOut:
     return DeviceOut(
+        owner=d.owner.email if show_owner else None,
         id=d.public_id,
         name=d.name,
         model=d.model,
@@ -36,13 +39,18 @@ def _device_out(d: Device) -> DeviceOut:
 
 @router.get("/me")
 def me(user: User = Depends(current_user)):
-    return {"email": user.email}
+    return {"email": user.email, "is_master": is_master(user), "family_mode": settings.family_mode}
 
 
 @router.get("/devices", response_model=list[DeviceOut])
 def list_devices(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    devices = db.query(Device).filter(Device.owner_id == user.id).order_by(Device.created_at).all()
-    return [_device_out(d) for d in devices]
+    master = is_master(user)
+    q = db.query(Device)
+    if not master:
+        q = q.filter(Device.owner_id == user.id)
+    # The admin sees their own phones first, then the family's.
+    devices = sorted(q.all(), key=lambda d: (d.owner_id != user.id, d.created_at))
+    return [_device_out(d, show_owner=master) for d in devices]
 
 
 @router.post("/devices/pairing-code", response_model=PairingCodeOut, status_code=201)
@@ -132,3 +140,40 @@ def list_alerts(device_id: str, user: User = Depends(current_user), db: Session 
     device = owned_device(device_id, user, db)
     rows = db.query(Alert).filter(Alert.device_id == device.id).order_by(Alert.created_at.desc()).limit(50).all()
     return [AlertOut(id=a.id, type=a.type, detail=a.detail, created_at=a.created_at) for a in rows]
+
+
+# ---------- family (admin only) ----------
+
+def _family_out(db: Session, email: str) -> FamilyOut:
+    u = db.query(User).filter(User.email == email).first()
+    count = db.query(Device).filter(Device.owner_id == u.id).count() if u else 0
+    return FamilyOut(email=email, registered=u is not None, devices=count)
+
+
+@router.get("/family", response_model=list[FamilyOut])
+def list_family(user: User = Depends(master_user), db: Session = Depends(get_db)):
+    rows = db.query(FamilyMember).order_by(FamilyMember.added_at).all()
+    return [_family_out(db, r.email) for r in rows]
+
+
+@router.post("/family", response_model=FamilyOut, status_code=201)
+def add_family(body: FamilyIn, request: Request, user: User = Depends(master_user), db: Session = Depends(get_db)):
+    if body.email == settings.master_email:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That is the admin account")
+    if db.query(FamilyMember).filter(FamilyMember.email == body.email).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "Already in the family list")
+    db.add(FamilyMember(email=body.email))
+    audit(db, "family_added", user.id, detail=body.email, ip=client_ip(request))
+    db.commit()
+    return _family_out(db, body.email)
+
+
+@router.delete("/family/{email}", status_code=204)
+def remove_family(email: str, request: Request, user: User = Depends(master_user), db: Session = Depends(get_db)):
+    email = email.strip().lower()
+    row = db.query(FamilyMember).filter(FamilyMember.email == email).first()
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not in the family list")
+    db.delete(row)
+    audit(db, "family_removed", user.id, detail=email, ip=client_ip(request))
+    db.commit()

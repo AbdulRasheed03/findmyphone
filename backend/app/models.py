@@ -21,6 +21,16 @@ class User(Base):
     devices: Mapped[list["Device"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
 
 
+class FamilyMember(Base):
+    """Emails the family admin has allowed to use this server (family mode only)."""
+
+    __tablename__ = "family_members"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class PairingCode(Base):
     __tablename__ = "pairing_codes"
 

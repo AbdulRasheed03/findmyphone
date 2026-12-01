@@ -174,3 +174,61 @@ def test_security_headers_and_dashboard(client):
     assert r.status_code == 200
     assert r.headers["X-Frame-Options"] == "DENY"
     assert "Content-Security-Policy" in r.headers
+
+
+# ---------- family mode ----------
+
+@pytest.fixture
+def family(monkeypatch):
+    """Turns on family mode with a fresh admin email for each test."""
+    from app.config import settings
+    def make(master):
+        monkeypatch.setattr(settings, "master_email", master)
+        return master
+    return make
+
+
+def test_family_registration_is_invite_only(client, family):
+    family("boss@family.com")
+    r = client.post("/api/auth/register", json={"email": "stranger@x.com", "password": PASSWORD})
+    assert r.status_code == 403
+    _, master = register(client, "Boss@Family.com")
+    assert client.get("/api/me", headers=master).json()["is_master"] is True
+    assert client.post("/api/family", json={"email": "Kid@Family.com"}, headers=master).status_code == 201
+    _, kid = register(client, "kid@family.com")
+    assert client.get("/api/me", headers=kid).json()["is_master"] is False
+    # Members cannot manage the family list.
+    assert client.get("/api/family", headers=kid).status_code == 404
+    assert client.post("/api/family", json={"email": "x@y.com"}, headers=kid).status_code == 404
+
+
+def test_master_sees_and_controls_family_devices(client, family):
+    _, master = register(client, family("boss2@family.com"))
+    client.post("/api/family", json={"email": "mum@family.com"}, headers=master)
+    client.post("/api/family", json={"email": "dad@family.com"}, headers=master)
+    _, mum = register(client, "mum@family.com")
+    _, dad = register(client, "dad@family.com")
+    mum_dev, _, _ = pair_device(client, mum, "Mum phone")
+    dad_dev, _, _ = pair_device(client, dad, "Dad phone")
+
+    master_list = client.get("/api/devices", headers=master).json()
+    assert {d["id"] for d in master_list} >= {mum_dev, dad_dev}
+    assert {d["owner"] for d in master_list if d["id"] in (mum_dev, dad_dev)} == {"mum@family.com", "dad@family.com"}
+    assert client.post(f"/api/devices/{mum_dev}/commands", json={"type": "ring"}, headers=master).status_code == 201
+
+    # Members only see their own phone and cannot touch others.
+    mum_list = client.get("/api/devices", headers=mum).json()
+    assert [d["id"] for d in mum_list] == [mum_dev]
+    assert mum_list[0]["owner"] is None
+    assert client.post(f"/api/devices/{dad_dev}/commands", json={"type": "ring"}, headers=mum).status_code == 404
+
+
+def test_removed_member_loses_access(client, family):
+    _, master = register(client, family("boss3@family.com"))
+    client.post("/api/family", json={"email": "cousin@family.com"}, headers=master)
+    _, cousin = register(client, "cousin@family.com")
+    assert client.get("/api/devices", headers=cousin).status_code == 200
+    assert client.delete("/api/family/cousin@family.com", headers=master).status_code == 204
+    assert client.get("/api/devices", headers=cousin).status_code == 401
+    r = client.post("/api/auth/login", json={"email": "cousin@family.com", "password": PASSWORD})
+    assert r.status_code == 403

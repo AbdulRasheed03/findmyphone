@@ -34,6 +34,7 @@
       <label class="sr" for="deviceSelect">Device</label>
       <select id="deviceSelect"></select>
       <button class="btn ghost" id="addDeviceBtn">Add device</button>
+      <button class="btn ghost" id="familyBtn" hidden>Family</button>
       <button class="btn ghost" id="logoutBtn">Sign out</button>
     </div>
   </header>
@@ -91,6 +92,21 @@
       <p>Enter this code in the app on your phone. It works once and expires in 10 minutes.</p>
       <p id="pairCode" class="code"></p>
       <div class="row"><button type="button" class="btn" data-close>Done</button></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="familyDialog">
+  <form id="familyForm" class="panel">
+    <h2>Family</h2>
+    <p class="muted small">Only these emails can create an account on this server. You can see and control all of their phones. They only see their own.</p>
+    <ul id="familyList" class="list"></ul>
+    <label for="familyEmail">Add email</label>
+    <input id="familyEmail" type="email" placeholder="name@gmail.com" required>
+    <p id="familyError" class="error" role="alert"></p>
+    <div class="row">
+      <button type="submit" class="btn primary">Add</button>
+      <button type="button" class="btn ghost" data-close>Close</button>
     </div>
   </form>
 </dialog>

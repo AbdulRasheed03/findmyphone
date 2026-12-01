@@ -38,5 +38,14 @@ class Settings:
         self.allow_registration = _env("ALLOW_REGISTRATION", "true").lower() == "true"
         self.location_retention_days = int(_env("LOCATION_RETENTION_DAYS", "30"))
 
+        # Family mode: when set, this account is the admin. Only the admin and the
+        # emails the admin adds on the dashboard can sign up or sign in, and the
+        # admin can see and control every family device.
+        self.master_email = (_env("MASTER_EMAIL") or "").strip().lower() or None
+
+    @property
+    def family_mode(self) -> bool:
+        return self.master_email is not None
+
 
 settings = Settings()

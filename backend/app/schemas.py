@@ -47,6 +47,25 @@ class DeviceOut(BaseModel):
     last_seen: datetime | None
     last_battery: int | None
     created_at: datetime
+    owner: str | None = None  # owner email, only shown to the family admin
+
+
+class FamilyIn(BaseModel):
+    email: str = Field(max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def basic_email(cls, v: str) -> str:
+        v = v.strip().lower()
+        if "@" not in v or v.startswith("@") or v.endswith("@"):
+            raise ValueError("invalid email")
+        return v
+
+
+class FamilyOut(BaseModel):
+    email: str
+    registered: bool
+    devices: int
 
 
 class LocationOut(BaseModel):

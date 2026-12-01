@@ -8,6 +8,7 @@ try { token = sessionStorage.getItem("fmp_token"); } catch (e) {}
 let devices = [];
 let current = null;
 let timer = null;
+let myEmail = null;
 
 /* ---------------- API layer (real server or demo) ---------------- */
 
@@ -66,6 +67,10 @@ const api = DEMO ? demo : {
   alerts: (id) => http("GET", `/api/devices/${encodeURIComponent(id)}/alerts`),
   send: (type, extra = {}) => http("POST", `/api/devices/${encodeURIComponent(current)}/commands`, { type, ...extra }),
   pair: (name) => http("POST", "/api/devices/pairing-code", { device_name: name }),
+  me: () => http("GET", "/api/me"),
+  family: () => http("GET", "/api/family"),
+  addFamily: (email) => http("POST", "/api/family", { email }),
+  removeFamily: (email) => http("DELETE", `/api/family/${encodeURIComponent(email)}`),
 };
 
 /* ---------------- map: Leaflet when available, SVG fallback ---------------- */
@@ -162,7 +167,7 @@ async function loadDevices() {
   devices = await api.devices();
   const sel = $("deviceSelect");
   sel.innerHTML = devices.length
-    ? devices.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")
+    ? devices.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}${d.owner && d.owner !== myEmail ? " · " + esc(d.owner) : ""}</option>`).join("")
     : `<option value="">No devices yet</option>`;
   current = devices.length ? (devices.find((d) => d.id === current) ? current : devices[0].id) : null;
   sel.value = current || "";
@@ -178,7 +183,16 @@ function showApp() {
   $("app").hidden = false;
   $("demoNote").hidden = !DEMO;
   $("logoutBtn").hidden = DEMO;
-  loadDevices().catch((e) => ($("actionStatus").textContent = e.message));
+  $("familyBtn").hidden = true;
+  if (!DEMO) {
+    api.me().then((m) => {
+      myEmail = m.email;
+      $("familyBtn").hidden = !m.is_master;
+      return loadDevices();
+    }).catch((e) => ($("actionStatus").textContent = e.message));
+  } else {
+    loadDevices().catch((e) => ($("actionStatus").textContent = e.message));
+  }
   clearInterval(timer);
   timer = setInterval(refresh, 15000);
 }
@@ -244,6 +258,29 @@ $("pairForm").addEventListener("submit", async (e) => {
   } catch (err) { $("actionStatus").textContent = err.message; $("pairDialog").close(); }
 });
 $("pairDialog").addEventListener("close", () => loadDevices().catch(() => {}));
+
+async function loadFamily() {
+  const rows = await api.family();
+  renderList($("familyList"), rows, (r) =>
+    `<li><span>${esc(r.email)}<br><span class="muted small">${r.registered ? `Signed up · ${r.devices} phone${r.devices === 1 ? "" : "s"}` : "Not signed up yet"}</span></span>` +
+    `<button type="button" class="btn ghost" data-remove="${esc(r.email)}">Remove</button></li>`, "No family members yet");
+  $("familyList").querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", async () => {
+    try { await api.removeFamily(b.dataset.remove); await loadFamily(); loadDevices().catch(() => {}); }
+    catch (e) { $("familyError").textContent = e.message; }
+  }));
+}
+$("familyBtn").addEventListener("click", () => {
+  $("familyEmail").value = "";
+  $("familyError").textContent = "";
+  $("familyDialog").showModal();
+  loadFamily().catch((e) => ($("familyError").textContent = e.message));
+});
+$("familyForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("familyError").textContent = "";
+  try { await api.addFamily($("familyEmail").value.trim()); $("familyEmail").value = ""; await loadFamily(); }
+  catch (err) { $("familyError").textContent = err.message; }
+});
 
 $("wipeBtn").addEventListener("click", () => {
   $("wipePassword").value = "";
